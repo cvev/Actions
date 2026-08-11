@@ -1,0 +1,59 @@
+name: Docker Run with Gmail Notification
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  run-and-notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Run Docker Container
+        id: run_docker
+        timeout-minutes: 10
+        continue-on-error: true 
+        run: |
+          docker run --rm \
+            busybox 2>&1 | tee container.log
+
+      - name: Filter Logs
+        id: filter_log
+        if: always() 
+        run: |
+          FILTERED=$(grep -E "Download" container.log || echo "未检索到错误日志。")
+
+          echo "log_msg<> $GITHUB_OUTPUT
+          echo "$FILTERED" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Send Email via Gmail
+        if: always()
+        uses: dawidd6/action-send-mail@v18
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          
+          subject: "Docker 自动化任务执行报告 - ${{ github.repository }}"
+          to: 1138657335@qq.com 
+          from: GitHub Actions <${{ secrets.MAIL_USERNAME }}>
+          
+          body: |
+            项目 ${{ github.repository }} 的 Docker 容器任务已执行完成。
+
+            触发分支: ${{ github.ref_name }}
+            提交 ID: ${{ github.sha }}
+
+            【关键过滤日志摘要】:
+            --------------------------------------------------
+            ${{ steps.filter_log.outputs.log_msg }}
+            --------------------------------------------------
+            
+            若要查看完整日志，请前往 GitHub Actions 控制台。
