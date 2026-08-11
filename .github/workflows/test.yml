@@ -25,8 +25,7 @@ jobs:
         if: always() 
         run: |
           FILTERED=$(grep -E "Download" container.log || echo "未检索到错误日志。")
-
-          echo "log_msg<> $GITHUB_OUTPUT
+          echo "log_msg<<EOF" >> $GITHUB_OUTPUT
           echo "$FILTERED" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
 
